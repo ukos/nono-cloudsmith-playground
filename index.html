@@ -187,7 +187,7 @@
     <img src="assets/logo.jpg" alt="CLOUDSMITH — Forge Your Secure Environment">
     <div style="height:18px"></div>
     <button class="btn primary" id="btn-start">▶︎はじめる</button>
-    <p class="ver">CLOUDSMITH prototype v0.17 — 置き場の数をミッションごとに（ミッション1は5マス）</p>
+    <p class="ver">CLOUDSMITH prototype v0.18 — 研鑽編の選択肢を開始ごとにシャッフル（正解位置の偏り対策）</p>
     <p class="ver" style="margin-top:6px">非公式の学習用ゲームです。登場するサービス名は各社の商標であり、各社との提携関係はありません。</p>
   </section>
 
@@ -1486,7 +1486,18 @@ function labEvaluate(scen, picks){
   return {clear, stars, fatalHit, rows};
 }
 /*LABCORE-END*/
-let lcur = 0, lphase = 0, lpicks = [];
+let lcur = 0, lphase = 0, lpicks = [], lscen = null;
+/* 研鑽編の選択肢は開始ごとに並び替える（データ上の正解位置の偏り対策） */
+function labShuffledScen(src){
+  const s = JSON.parse(JSON.stringify(src));
+  s.phases.forEach(ph=>{
+    for(let i = ph.options.length-1; i > 0; i--){
+      const j = Math.floor(Math.random()*(i+1));
+      [ph.options[i], ph.options[j]] = [ph.options[j], ph.options[i]];
+    }
+  });
+  return s;
+}
 function renderLSelect(){
   $("#lselect-title").textContent = `研鑽編 ― インシデント対応（${CLOUD_LABEL[cloud]}）`;
   const list = $("#lscenario-list");
@@ -1515,7 +1526,8 @@ function labArchSVG(scen){
 }
 function startLab(i){
   lcur = i; lphase = 0;
-  const scen = LABS[lcur];
+  lscen = labShuffledScen(LABS[lcur]);
+  const scen = lscen;
   lpicks = scen.phases.map(()=> new Set());
   $("#lplay-title").textContent = scen.title + `（${CLOUD_LABEL[cloud]}編）`;
   $("#lplay-brief").innerHTML = scen.brief;
@@ -1525,7 +1537,7 @@ function startLab(i){
   show("scr-lplay");
 }
 function labFacts(){
-  const scen = LABS[lcur], out = [];
+  const scen = lscen, out = [];
   scen.phases.forEach((ph, pi)=>{
     if(pi >= lphase) return;
     ph.options.forEach((op, oi)=>{ if(op.fact && lpicks[pi].has(oi)) out.push(op.fact); });
@@ -1533,7 +1545,7 @@ function labFacts(){
   return out;
 }
 function renderLPhase(){
-  const scen = LABS[lcur], ph = scen.phases[lphase];
+  const scen = lscen, ph = scen.phases[lphase];
   const facts = labFacts();
   $("#lfacts").innerHTML = facts.length
     ? `<div class="facts"><b>分かっていること</b><br>${facts.map(f=> "・"+f).join("<br>")}</div>` : "";
@@ -1556,7 +1568,7 @@ function renderLPhase(){
   $("#btn-lnext").textContent = lphase === scen.phases.length-1? "判定する" : "次へ進む";
 }
 function labJudge(){
-  const scen = LABS[lcur];
+  const scen = lscen;
   const ev = labEvaluate(scen, lpicks);
   if(ev.clear){
     const prev = progress[scen.id] || 0;
@@ -1587,7 +1599,7 @@ $("#btn-lselect-back").addEventListener("click", ()=> openEdition("lab"));
 $("#btn-lback").addEventListener("click", ()=>{ renderLSelect(); show("scr-lselect"); });
 $("#btn-lreset").addEventListener("click", ()=> startLab(lcur));
 $("#btn-lnext").addEventListener("click", ()=>{
-  if(lphase < LABS[lcur].phases.length-1){ lphase++; renderLPhase(); window.scrollTo({top:0, behavior:"smooth"}); }
+  if(lphase < lscen.phases.length-1){ lphase++; renderLPhase(); window.scrollTo({top:0, behavior:"smooth"}); }
   else labJudge();
 });
 </script>
