@@ -187,7 +187,7 @@
     <img src="assets/logo.jpg" alt="CLOUDSMITH — Forge Your Secure Environment">
     <div style="height:18px"></div>
     <button class="btn primary" id="btn-start">▶︎はじめる</button>
-    <p class="ver">CLOUDSMITH prototype v0.19 — 構成の自動化・コンテナ基盤カード追加、入門ミッション5と実践シナリオ9（ランサム復旧構成）を追加</p>
+    <p class="ver">CLOUDSMITH prototype v0.20 — 再帰DNSカード追加、実践シナリオ10（外部DNSのクラウド移管）を追加</p>
     <p class="ver" style="margin-top:6px">非公式の学習用ゲームです。登場するサービス名は各社の商標であり、各社との提携関係はありません。</p>
   </section>
 
@@ -263,7 +263,7 @@
   <section id="scr-prac" class="screen">
     <h2>実践編 ― グラフ盤面シナリオ</h2>
     <p class="sub" id="prac-cloud" style="margin-top:0"></p>
-    <p class="sub">盤面は<b>グラフ盤面を本採用</b>としました（置いて、線でつなぐ方式。つながりが一番わかりやすいため）。ヘックス盤面（隣り合えばつながっている方式）は、比較試作として残してあります。シナリオは9つあります。</p>
+    <p class="sub">盤面は<b>グラフ盤面を本採用</b>としました（置いて、線でつなぐ方式。つながりが一番わかりやすいため）。ヘックス盤面（隣り合えばつながっている方式）は、比較試作として残してあります。シナリオは10件あります。</p>
     <div id="prac-list"></div>
     <button class="btn" id="btn-prac-hex">ヘックス盤面で試す（シナリオ1の比較用）</button>
     <button class="btn" id="btn-prac-back">編の選択へもどる</button>
@@ -587,7 +587,8 @@ const ICARDS = {
   api:  {name:"連携の窓口",           aws:"Amazon API Gateway", azure:"Azure API Management", gcp:"Apigee",          cost:2, desc:"外部サービスとの受け渡しを、一か所に絞る窓口"},
   dwh:  {name:"分析の倉庫",           aws:"Amazon Redshift", azure:"Azure Synapse Analytics", gcp:"BigQuery",          cost:3, desc:"分析専用に、データを集めて速く集計する倉庫"},
   iac:  {name:"構成の自動化",         aws:"AWS CloudFormation", azure:"Azure Resource Manager", gcp:"Infrastructure Manager", cost:1, desc:"構成をテンプレートに書いて、同じ環境を何度でも作り直せる"},
-  cont: {name:"コンテナ基盤",         aws:"Amazon ECS", azure:"Azure Container Apps", gcp:"Cloud Run",                 cost:3, desc:"コンテナをそのまま動かす実行基盤。サーバーの面倒は見ない"}
+  cont: {name:"コンテナ基盤",         aws:"Amazon ECS", azure:"Azure Container Apps", gcp:"Cloud Run",                 cost:3, desc:"コンテナをそのまま動かす実行基盤。サーバーの面倒は見ない"},
+  rsv:  {name:"再帰DNS",               aws:"Route 53 Resolver", azure:"Azure DNS Private Resolver", gcp:"Cloud DNS（転送ゾーン）", cost:2, desc:"内側からの問い合わせを受けて、代わりに外へ聞きに行く窓口"}
 };
 const IMISSIONS = [
   {
@@ -886,7 +887,7 @@ $("#btn-ijudge").addEventListener("click", ijudge);
 <script>
 "use strict";
 /* ============ PRACTICAL PROTOTYPE: one scenario, two boards ============ */
-const SHORT = {net:"ネット", src:"社内", corp:"社内", ai:"AI", ext:"外部", users:"社員", prod:"本番", cdn:"配信", waf:"壁", alb:"振分", ec2:"サーバ", rds:"DB", watch:"見張り", dx:"専用線", agg:"集計", pub:"公開用", dash:"画面", plink:"接続口", idc:"本人確認", trail:"証跡", igw:"入口", backup:"控え", api:"連携", dwh:"倉庫", s3:"置き場", iam:"権限", sqs:"列", iac:"自動化", cont:"コンテナ"};
+const SHORT = {net:"ネット", src:"社内", corp:"社内", ai:"AI", ext:"外部", users:"社員", prod:"本番", cdn:"配信", waf:"壁", alb:"振分", ec2:"サーバ", rds:"DB", watch:"見張り", dx:"専用線", agg:"集計", pub:"公開用", dash:"画面", plink:"接続口", idc:"本人確認", trail:"証跡", igw:"入口", backup:"控え", api:"連携", dwh:"倉庫", s3:"置き場", iam:"権限", sqs:"列", iac:"自動化", cont:"コンテナ", rsv:"再帰"};
 const SLOT8 = [{x:112,y:52},{x:112,y:150},{x:112,y:248},{x:192,y:52},{x:192,y:150},{x:192,y:248},{x:272,y:100},{x:272,y:200}];
 const SLOT6 = [{x:112,y:52},{x:112,y:150},{x:112,y:248},{x:192,y:52},{x:192,y:150},{x:192,y:248}];
 const PRACS = [
@@ -1030,6 +1031,23 @@ const PRACS = [
       {must:true,  text:"専用線は置かない", why:"本番と復旧側を常時つなぐ道は作らない。つなぎっぱなしの道は、感染が渡る道にもなる。", test:(adj,p)=> !("dx" in p)},
       {must:false, text:"証跡の記録が「仮想サーバー」につながっている", why:"いつ・何を・どの控えから戻したか、復旧作業の記録を残す。", test:(adj,p)=> hasE(adj,"trail","ec2")},
       {must:false, text:"見張りが「仮想サーバー」か「データベース」につながっている", why:"復旧側でも、再感染や異常を早く見つける見張りは要る。", test:(adj,p)=> hasE(adj,"watch","ec2") || hasE(adj,"watch","rds")}
+    ]
+  },
+  {
+    id:"prac10", title:"実践編 シナリオ10 ― 外部DNSをクラウドへ移管しよう",
+    brief:"オンプレミスの外部DNS（権威DNSと再帰DNS）を、クラウドへ移管する。要件： <b>①権威DNSは、クラウドの名前解決（ホストゾーン）へ移して、外部からの問い合わせに答える ②再帰DNSは、クラウドの再帰DNSへ移して、内部DNSのフォワード先をそちらへ登録する ③社内とクラウドの間は専用線だけにし、自前のDNSサーバーは残さない</b>。",
+    fixtures:[{id:"corp", label:"内部DNS", x:34, y:150},{id:"net", label:"ネット", x:286, y:150}], slots:SLOT8,
+    hand:["dns","rsv","dx","watch","trail","ec2","igw"], budget:9, stars3:1,
+    rules:[
+      {must:true,  text:"内部DNSと直接つながるのは「専用線」だけ", why:"社内からクラウド側へ出る道は、専用線の1本だけに絞る。", test:(adj,p)=> ("dx" in p) && !!adj.corp && adj.corp.size===1 && adj.corp.has("dx")},
+      {must:true,  text:"専用線 → 再帰DNSの順につながっている", why:"内部DNSに登録するフォワード先は、専用線の先にあるクラウドの再帰DNS。社内の問い合わせは、まずここへ集める。", test:(adj,p)=> hasE(adj,"dx","rsv")},
+      {must:true,  text:"再帰DNSが「ネット」につながっている", why:"再帰の問い合わせは、受けた側が代わりにインターネット側のDNSへ聞きに行く。外への道が要る。", test:(adj,p)=> hasE(adj,"rsv","net")},
+      {must:true,  text:"名前解決が「ネット」につながっている", why:"移した権威ゾーン（ホストゾーン）は、外部からの問い合わせに答える側。公開側に置く。", test:(adj,p)=> hasE(adj,"dns","net")},
+      {must:true,  text:"ネットと直接つながるのは「名前解決」と「再帰DNS」だけ", why:"外に顔を出すのは、権威と再帰の2役だけ。他の部品を直接さらさない。", test:(adj,p)=> !!adj.net && adj.net.size===2 && adj.net.has("dns") && adj.net.has("rsv")},
+      {must:true,  text:"仮想サーバーは置かない", why:"自前でDNSサーバーを立てるのは、移管前の姿。立てるなら、移管する意味がない。", test:(adj,p)=> !("ec2" in p)},
+      {must:true,  text:"インターネットの入口は置かない", why:"DNSの移管に、公開の入口は要らない。要るのは専用線と、DNSの2役だけ。", test:(adj,p)=> !("igw" in p)},
+      {must:false, text:"見張りが「再帰DNS」につながっている", why:"問い合わせの量や宛先を見張ると、不審な名前解決に早く気づける。", test:(adj,p)=> hasE(adj,"watch","rsv")},
+      {must:false, text:"証跡の記録が「再帰DNS」か「名前解決」につながっている", why:"誰が・何を引いたかの記録（クエリログ）は、移管後の運用の土台。", test:(adj,p)=> hasE(adj,"trail","rsv") || hasE(adj,"trail","dns")}
     ]
   }
 ];
