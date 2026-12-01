@@ -187,7 +187,7 @@
     <img src="assets/logo.jpg" alt="CLOUDSMITH — Forge Your Secure Environment">
     <div style="height:18px"></div>
     <button class="btn primary" id="btn-start">▶︎はじめる</button>
-    <p class="ver">CLOUDSMITH prototype v0.18 — 研鑽編の選択肢を開始ごとにシャッフル（正解位置の偏り対策）</p>
+    <p class="ver">CLOUDSMITH prototype v0.19 — 構成の自動化・コンテナ基盤カード追加、入門ミッション5と実践シナリオ9（ランサム復旧構成）を追加</p>
     <p class="ver" style="margin-top:6px">非公式の学習用ゲームです。登場するサービス名は各社の商標であり、各社との提携関係はありません。</p>
   </section>
 
@@ -263,7 +263,7 @@
   <section id="scr-prac" class="screen">
     <h2>実践編 ― グラフ盤面シナリオ</h2>
     <p class="sub" id="prac-cloud" style="margin-top:0"></p>
-    <p class="sub">盤面は<b>グラフ盤面を本採用</b>としました（置いて、線でつなぐ方式。つながりが一番わかりやすいため）。ヘックス盤面（隣り合えばつながっている方式）は、比較試作として残してあります。シナリオは8つあります。</p>
+    <p class="sub">盤面は<b>グラフ盤面を本採用</b>としました（置いて、線でつなぐ方式。つながりが一番わかりやすいため）。ヘックス盤面（隣り合えばつながっている方式）は、比較試作として残してあります。シナリオは9つあります。</p>
     <div id="prac-list"></div>
     <button class="btn" id="btn-prac-hex">ヘックス盤面で試す（シナリオ1の比較用）</button>
     <button class="btn" id="btn-prac-back">編の選択へもどる</button>
@@ -585,7 +585,9 @@ const ICARDS = {
   dash: {name:"画面の表示",           aws:"Amazon QuickSight", azure:"Microsoft Power BI", gcp:"Looker Studio",          cost:3, desc:"ダッシュボードの画面そのもの"},
   backup:{name:"バックアップ",        aws:"AWS Backup", azure:"Azure Backup", gcp:"Backup and DR",                 cost:2, desc:"定期的に写しを取り、壊れても戻せるようにする"},
   api:  {name:"連携の窓口",           aws:"Amazon API Gateway", azure:"Azure API Management", gcp:"Apigee",          cost:2, desc:"外部サービスとの受け渡しを、一か所に絞る窓口"},
-  dwh:  {name:"分析の倉庫",           aws:"Amazon Redshift", azure:"Azure Synapse Analytics", gcp:"BigQuery",          cost:3, desc:"分析専用に、データを集めて速く集計する倉庫"}
+  dwh:  {name:"分析の倉庫",           aws:"Amazon Redshift", azure:"Azure Synapse Analytics", gcp:"BigQuery",          cost:3, desc:"分析専用に、データを集めて速く集計する倉庫"},
+  iac:  {name:"構成の自動化",         aws:"AWS CloudFormation", azure:"Azure Resource Manager", gcp:"Infrastructure Manager", cost:1, desc:"構成をテンプレートに書いて、同じ環境を何度でも作り直せる"},
+  cont: {name:"コンテナ基盤",         aws:"Amazon ECS", azure:"Azure Container Apps", gcp:"Cloud Run",                 cost:3, desc:"コンテナをそのまま動かす実行基盤。サーバーの面倒は見ない"}
 };
 const IMISSIONS = [
   {
@@ -677,6 +679,29 @@ const IMISSIONS = [
     ]
   },
   {
+    id:"im5", title:"入門ミッション5 ― コンテナと自動化で作ろう",
+    brief:"新しいWebサービスを公開する。アプリは<b>仮想サーバーではなくコンテナ</b>で動かし、環境は手作業ではなく<b>構成の自動化（テンプレート）で作って管理</b>する。作り直しや複製がすぐできるのが狙い。",
+    zones:[
+      {id:"pub",  name:"公開する層",     slots:3},
+      {id:"app",  name:"処理する層",     slots:2},
+      {id:"data", name:"データを守る層", slots:2},
+      {id:"all",  name:"全体にかける",   slots:3}
+    ],
+    hand:["igw","alb","waf","cont","rds","iac","iam","watch","trail","ec2"], budget:13, stars3:1,
+    rules:[
+      {must:true,  text:"インターネットの入口は「公開する層」に置く", why:"外との入口は、公開する層にだけ作る。", test:p=>p.igw==="pub"},
+      {must:true,  text:"振り分けは「公開する層」に置く", why:"外から来た人を最初に受けるのは、公開する層の振り分け。", test:p=>p.alb==="pub"},
+      {must:true,  text:"コンテナ基盤は「処理する層」に置く", why:"アプリの実行はコンテナ基盤が担う。外に直接出ない層で動かす。", test:p=>p.cont==="app"},
+      {must:true,  text:"仮想サーバーは置かない", why:"この設計では、サーバーを1台ずつ立てる従来型は使わない。コンテナ基盤に寄せる。", test:p=>!p.ec2},
+      {must:true,  text:"データベースは「データを守る層」に置く", why:"コンテナは入れ物が変わっても、データは最も奥の層で守る。", test:p=>p.rds==="data"},
+      {must:true,  text:"構成の自動化は「全体にかける」に置く", why:"テンプレートは環境全体を定義するもの。層の中ではなく、全体にかけて管理する。", test:p=>p.iac==="all"},
+      {must:true,  text:"権限の管理は「全体にかける」に置く", why:"誰がテンプレートを実行できるかも含め、権限は全体で決める。", test:p=>p.iam==="all"},
+      {must:false, text:"守りの壁を「公開する層」に置く", why:"公開する以上、攻撃は入口で止める。", test:p=>p.waf==="pub"},
+      {must:false, text:"見張りを「全体にかける」に置く", why:"コンテナの状態も、全体の見張りの対象にする。", test:p=>p.watch==="all"},
+      {must:false, text:"証跡の記録を「全体にかける」に置く", why:"自動化の実行履歴も含め、誰が何をしたかを残す。", test:p=>p.trail==="all"}
+    ]
+  },
+  {
     id:"ec1", title:"別線ミッション ― ECサイトを立ち上げよう",
     fixture:"別線： ECサイト構築。お店なので「公開する」が前提。ただし決済とデータの守り方は別格。",
     brief:"ネットのお店を開く。商品を見せて、注文を受けて、決済までつなぐ。<b>売るための速さ</b>と、<b>お金とデータの守り</b>を両立させること。注文はデータベースへ、<b>カートや閲覧履歴のような大量の軽いデータは柔軟なデータベース</b>へ分ける。決済は外部の専門サービスに任せ、<b>カード情報は自前で持たない</b>こと。",
@@ -735,7 +760,7 @@ function icardHTML(id){
 }
 function renderISelect(){
   $("#iselect-title").textContent = `入門編 ― 機能カード（${CLOUD_LABEL[cloud]}）`;
-  $("#iselect-sub").textContent = `カードは「機能名」が主役で、対応する ${CLOUD_LABEL[cloud]} のサービス名を小さく併記しています。カードを選んで、正しい層（ゾーン）に置いてください。ミッション1〜4が本線、別線（ECサイト構築）は2件です。`;
+  $("#iselect-sub").textContent = `カードは「機能名」が主役で、対応する ${CLOUD_LABEL[cloud]} のサービス名を小さく併記しています。カードを選んで、正しい層（ゾーン）に置いてください。ミッション1〜5が本線、別線（ECサイト構築）は2件です。`;
   const list = $("#imission-list");
   list.innerHTML = "";
   IMISSIONS.forEach((m,i)=>{
@@ -861,7 +886,7 @@ $("#btn-ijudge").addEventListener("click", ijudge);
 <script>
 "use strict";
 /* ============ PRACTICAL PROTOTYPE: one scenario, two boards ============ */
-const SHORT = {net:"ネット", src:"社内", corp:"社内", ai:"AI", ext:"外部", users:"社員", cdn:"配信", waf:"壁", alb:"振分", ec2:"サーバ", rds:"DB", watch:"見張り", dx:"専用線", agg:"集計", pub:"公開用", dash:"画面", plink:"接続口", idc:"本人確認", trail:"証跡", igw:"入口", backup:"控え", api:"連携", dwh:"倉庫", s3:"置き場", iam:"権限", sqs:"列"};
+const SHORT = {net:"ネット", src:"社内", corp:"社内", ai:"AI", ext:"外部", users:"社員", prod:"本番", cdn:"配信", waf:"壁", alb:"振分", ec2:"サーバ", rds:"DB", watch:"見張り", dx:"専用線", agg:"集計", pub:"公開用", dash:"画面", plink:"接続口", idc:"本人確認", trail:"証跡", igw:"入口", backup:"控え", api:"連携", dwh:"倉庫", s3:"置き場", iam:"権限", sqs:"列", iac:"自動化", cont:"コンテナ"};
 const SLOT8 = [{x:112,y:52},{x:112,y:150},{x:112,y:248},{x:192,y:52},{x:192,y:150},{x:192,y:248},{x:272,y:100},{x:272,y:200}];
 const SLOT6 = [{x:112,y:52},{x:112,y:150},{x:112,y:248},{x:192,y:52},{x:192,y:150},{x:192,y:248}];
 const PRACS = [
@@ -988,6 +1013,23 @@ const PRACS = [
       {must:true,  text:"インターネットの入口は置かない", why:"公開しない保管に、外の入口は要らない。", test:(adj,p)=> !("igw" in p)},
       {must:false, text:"証跡の記録が「ファイル置き場」につながっている", why:"誰が・いつ・何を出し入れしたかを、後から追えるようにする。", test:(adj,p)=> hasE(adj,"trail","s3")},
       {must:false, text:"見張りが「ファイル置き場」につながっている", why:"普段と違う出し入れに、早く気づくため。", test:(adj,p)=> hasE(adj,"watch","s3")}
+    ]
+  },
+  {
+    id:"prac9", title:"実践編 シナリオ9 ― ランサムウェアに備える復旧構成",
+    brief:"本番環境がランサムウェアに感染したときの、復旧の構成を組む。要件： <b>①復旧側は、本番とつながらない、汚染されていない別環境にする ②データは、書き換えも削除もできない形で隔離してある控え（イミュータブルなバックアップ）から戻す ③復旧環境は、手作業ではなく構成の自動化のテンプレートから起こす ④利用者の行き先は、名前解決で復旧側へ切り替える</b>。",
+    fixtures:[{id:"prod", label:"本番", x:34, y:150},{id:"users", label:"利用者", x:286, y:150}], slots:SLOT8,
+    hand:["iac","backup","ec2","rds","dns","watch","trail","dx"], budget:12, stars3:1,
+    rules:[
+      {must:true,  text:"本番と直接つながる部品はない", why:"復旧側は、汚染された本番から切り離した別環境にする。本番とつながる道があると、感染が復旧側へ渡ってしまう。", test:(adj,p)=> !adj.prod || adj.prod.size===0},
+      {must:true,  text:"構成の自動化が「仮想サーバー」と「データベース」につながっている", why:"復旧環境は、テンプレートから一括で起こす。手作業では遅く、漏れも出る。同じ構成をそのまま再現できるのが、自動化の価値。", test:(adj,p)=> hasE(adj,"iac","ec2") && hasE(adj,"iac","rds")},
+      {must:true,  text:"バックアップが「データベース」につながっている", why:"復旧側のデータベースへ、隔離してある控えからデータを戻す。本番側のデータには触らない。", test:(adj,p)=> hasE(adj,"backup","rds")},
+      {must:true,  text:"仮想サーバーが「データベース」につながっている", why:"起こした復旧サーバーが使うのは、控えから戻した復旧側のデータベース。", test:(adj,p)=> hasE(adj,"ec2","rds")},
+      {must:true,  text:"名前解決が「利用者」と「仮想サーバー」につながっている", why:"利用者の行き先は、名前解決の向ける先を変えて復旧側へ切り替える。切り替えの速さが、止まる時間の短さになる。", test:(adj,p)=> hasE(adj,"dns","users") && hasE(adj,"dns","ec2")},
+      {must:true,  text:"利用者と直接つながるのは「名前解決」だけ", why:"利用者の道は、切り替えの窓口である名前解決に一本化する。本番へ直接行く道は残さない。", test:(adj,p)=> !!adj.users && adj.users.size===1 && adj.users.has("dns")},
+      {must:true,  text:"専用線は置かない", why:"本番と復旧側を常時つなぐ道は作らない。つなぎっぱなしの道は、感染が渡る道にもなる。", test:(adj,p)=> !("dx" in p)},
+      {must:false, text:"証跡の記録が「仮想サーバー」につながっている", why:"いつ・何を・どの控えから戻したか、復旧作業の記録を残す。", test:(adj,p)=> hasE(adj,"trail","ec2")},
+      {must:false, text:"見張りが「仮想サーバー」か「データベース」につながっている", why:"復旧側でも、再感染や異常を早く見つける見張りは要る。", test:(adj,p)=> hasE(adj,"watch","ec2") || hasE(adj,"watch","rds")}
     ]
   }
 ];
