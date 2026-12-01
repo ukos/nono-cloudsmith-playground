@@ -187,7 +187,7 @@
     <img src="assets/logo.jpg" alt="CLOUDSMITH — Forge Your Secure Environment">
     <div style="height:18px"></div>
     <button class="btn primary" id="btn-start">▶︎はじめる</button>
-    <p class="ver">CLOUDSMITH prototype v0.20 — 再帰DNSカード追加、実践シナリオ10（外部DNSのクラウド移管）を追加</p>
+    <p class="ver">CLOUDSMITH prototype v0.22 — 実践編にRoute 53閉域ケース2件（シナリオ14・15）を追加</p>
     <p class="ver" style="margin-top:6px">非公式の学習用ゲームです。登場するサービス名は各社の商標であり、各社との提携関係はありません。</p>
   </section>
 
@@ -263,7 +263,7 @@
   <section id="scr-prac" class="screen">
     <h2>実践編 ― グラフ盤面シナリオ</h2>
     <p class="sub" id="prac-cloud" style="margin-top:0"></p>
-    <p class="sub">盤面は<b>グラフ盤面を本採用</b>としました（置いて、線でつなぐ方式。つながりが一番わかりやすいため）。ヘックス盤面（隣り合えばつながっている方式）は、比較試作として残してあります。シナリオは10件あります。</p>
+    <p class="sub">盤面は<b>グラフ盤面を本採用</b>としました（置いて、線でつなぐ方式。つながりが一番わかりやすいため）。ヘックス盤面（隣り合えばつながっている方式）は、比較試作として残してあります。シナリオは15件あります。</p>
     <div id="prac-list"></div>
     <button class="btn" id="btn-prac-hex">ヘックス盤面で試す（シナリオ1の比較用）</button>
     <button class="btn" id="btn-prac-back">編の選択へもどる</button>
@@ -1048,6 +1048,86 @@ const PRACS = [
       {must:true,  text:"インターネットの入口は置かない", why:"DNSの移管に、公開の入口は要らない。要るのは専用線と、DNSの2役だけ。", test:(adj,p)=> !("igw" in p)},
       {must:false, text:"見張りが「再帰DNS」につながっている", why:"問い合わせの量や宛先を見張ると、不審な名前解決に早く気づける。", test:(adj,p)=> hasE(adj,"watch","rsv")},
       {must:false, text:"証跡の記録が「再帰DNS」か「名前解決」につながっている", why:"誰が・何を引いたかの記録（クエリログ）は、移管後の運用の土台。", test:(adj,p)=> hasE(adj,"trail","rsv") || hasE(adj,"trail","dns")}
+    ]
+  },
+  {
+    id:"prac11", title:"実践編 シナリオ11 ― 検証環境を本番と同構成で作ろう",
+    brief:"本番の改修に先立って、検証環境を用意する。要件： <b>①検証環境は、構成の自動化のテンプレートで本番と同構成に作る（手作業で写さない）②検証環境は本番から独立させ、本番にはつながない ③流れは本番と同じく、振り分け→サーバー→データベースにする</b>。",
+    fixtures:[{id:"prod", label:"本番", x:34, y:150}], slots:SLOT8,
+    hand:["iac","alb","ec2","rds","s3","watch","trail","dx"], budget:12, stars3:1,
+    rules:[
+      {must:true,  text:"本番と直接つながる部品はない", why:"検証環境は、本番から独立した別の環境にする。本番につながっていると、検証のつもりが本番を壊しかねない。", test:(adj,p)=> !adj.prod || adj.prod.size===0},
+      {must:true,  text:"構成の自動化が「振り分け」「仮想サーバー」「データベース」につながっている", why:"テンプレートが、検証環境の部品一式を定義するのが要点。一部だけ手作業で写すと、本番との差異が紛れ込む。", test:(adj,p)=> hasE(adj,"iac","alb") && hasE(adj,"iac","ec2") && hasE(adj,"iac","rds")},
+      {must:true,  text:"振り分け → 仮想サーバー → データベースの順につながっている", why:"客の流れは本番と同じにする。構成が同じでなければ、検証の意味がない。", test:(adj,p)=> hasE(adj,"alb","ec2") && hasE(adj,"ec2","rds")},
+      {must:true,  text:"ファイル置き場が「仮想サーバー」につながっている", why:"検証で使うファイルの置き場も、本番と同じくサーバー経由で使う。", test:(adj,p)=> hasE(adj,"s3","ec2")},
+      {must:true,  text:"専用線は置かない", why:"検証環境に、社内との専用線は要らない。要件にない部品は置かない。", test:(adj,p)=> !("dx" in p)},
+      {must:false, text:"見張りが「仮想サーバー」につながっている", why:"検証環境でも、動きを見張って本番と比較できるようにする。", test:(adj,p)=> hasE(adj,"watch","ec2")},
+      {must:false, text:"証跡の記録が「構成の自動化」につながっている", why:"いつ・どのテンプレートで作ったかの記録が、検証結果の裏づけになる。", test:(adj,p)=> hasE(adj,"trail","iac")}
+    ]
+  },
+  {
+    id:"prac12", title:"実践編 シナリオ12 ― オンプレ移行をテンプレート化しよう",
+    brief:"社内（オンプレミス）の業務システムをクラウドへ移す。要件： <b>①社内とは専用線だけでつなぐ ②移行先の構成は、構成の自動化のテンプレートで定義して、何度でも再実行できる形にする ③移しても壊れても戻せるよう、データの控えを取る</b>。",
+    fixtures:[{id:"corp", label:"社内", x:34, y:150}], slots:SLOT8,
+    hand:["dx","iac","ec2","rds","backup","trail","watch","igw"], budget:15, stars3:1,
+    rules:[
+      {must:true,  text:"社内と直接つながるのは「専用線」だけ", why:"移行の道は、専用線の1本に絞る。", test:(adj,p)=> ("dx" in p) && !!adj.corp && adj.corp.size===1 && adj.corp.has("dx")},
+      {must:true,  text:"専用線 → 仮想サーバーの順につながっている", why:"専用線の先で、移行先の処理を受けるのが仮想サーバー。", test:(adj,p)=> hasE(adj,"dx","ec2")},
+      {must:true,  text:"仮想サーバーが「データベース」につながっている", why:"移行先でも、業務データに触れるのは処理するサーバーだけ。", test:(adj,p)=> hasE(adj,"ec2","rds")},
+      {must:true,  text:"構成の自動化が「仮想サーバー」と「データベース」につながっている", why:"移行先はテンプレートで定義する。失敗しても直して再実行でき、移行の手順が資産として残る。", test:(adj,p)=> hasE(adj,"iac","ec2") && hasE(adj,"iac","rds")},
+      {must:true,  text:"バックアップが「データベース」につながっている", why:"移行は一発勝負にしない。データを戻せる控えが、移行の保険になる。", test:(adj,p)=> hasE(adj,"backup","rds")},
+      {must:true,  text:"インターネットの入口は置かない", why:"移行中のシステムに、外の入口は開けない。道は専用線だけ。", test:(adj,p)=> !("igw" in p)},
+      {must:false, text:"証跡の記録が「構成の自動化」につながっている", why:"移行の実行履歴は、そのまま移行の記録になる。", test:(adj,p)=> hasE(adj,"trail","iac")},
+      {must:false, text:"見張りが「仮想サーバー」につながっている", why:"移行直後の不安定な時期こそ、異常に早く気づく見張りが効く。", test:(adj,p)=> hasE(adj,"watch","ec2")}
+    ]
+  },
+  {
+    id:"prac13", title:"実践編 シナリオ13 ― 変更はテンプレート経由に一本化しよう",
+    brief:"運用中の環境を、構成の自動化の管理下に置く。要件： <b>①以後の変更は、すべて構成の自動化のテンプレート経由にする（担当者が直接触らない）②テンプレートを実行できる人を、権限の管理で絞る ③実行の証跡を残し、変更履歴にする</b>。",
+    fixtures:[{id:"corp", label:"社内", x:34, y:150}], slots:SLOT8,
+    hand:["iac","iam","trail","ec2","rds","watch","alb","igw"], budget:12, stars3:1,
+    rules:[
+      {must:true,  text:"社内と直接つながるのは「構成の自動化」だけ", why:"人の手が環境に届く窓口は、テンプレートの実行だけに一本化する。直接触れる道を残すと、変更の履歴が残らない。", test:(adj,p)=> ("iac" in p) && !!adj.corp && adj.corp.size===1 && adj.corp.has("iac")},
+      {must:true,  text:"権限の管理が「構成の自動化」につながっている", why:"テンプレートを実行できる人を絞るのが、一本化の前提。誰でも実行できるのでは、管理にならない。", test:(adj,p)=> hasE(adj,"iam","iac")},
+      {must:true,  text:"証跡の記録が「構成の自動化」につながっている", why:"実行の記録が、そのまま変更履歴になる。何が・いつ・どう変わったかを、後から追える。", test:(adj,p)=> hasE(adj,"trail","iac")},
+      {must:true,  text:"構成の自動化が「仮想サーバー」と「データベース」につながっている", why:"管理下に置く対象は、動いている部品一式。テンプレートが現行構成を定義している状態にする。", test:(adj,p)=> hasE(adj,"iac","ec2") && hasE(adj,"iac","rds")},
+      {must:true,  text:"仮想サーバーが「データベース」につながっている", why:"運用中の流れそのものは変えない。変えるのは、変更のやり方だけ。", test:(adj,p)=> hasE(adj,"ec2","rds")},
+      {must:true,  text:"インターネットの入口は置かない", why:"変更の一本化に、外の入口は関係ない。要件にない部品は置かない。", test:(adj,p)=> !("igw" in p)},
+      {must:false, text:"振り分けが「仮想サーバー」につながっている", why:"振り分けも構成の一部として、テンプレートの管理下に置く。", test:(adj,p)=> hasE(adj,"alb","ec2")},
+      {must:false, text:"見張りが「仮想サーバー」につながっている", why:"テンプレート経由でない変化（ドリフト）を見張りで見つける布石になる。", test:(adj,p)=> hasE(adj,"watch","ec2")}
+    ]
+  },
+  {
+    id:"prac14", title:"実践編 シナリオ14 ― 社内専用の名前解決（プライベートゾーン）",
+    brief:"社内システムの名前解決を、クラウドの名前解決（プライベートホストゾーン）でまかなう。要件： <b>①内部の名前は、社内とクラウドの閉域の中だけで引けるようにし、外（ネット）には公開しない ②社内とは専用線だけでつなぐ ③内部専用のゾーンを分けて、外向けの公開情報とは混ぜない</b>。",
+    fixtures:[{id:"corp", label:"社内", x:34, y:150},{id:"net", label:"ネット", x:286, y:150}], slots:SLOT8,
+    hand:["dns","dx","ec2","rds","watch","trail","igw","alb"], budget:13, stars3:1,
+    rules:[
+      {must:true,  text:"社内と直接つながるのは「専用線」だけ", why:"社内からクラウド側へ出る道は、専用線の1本だけに絞る。", test:(adj,p)=> ("dx" in p) && !!adj.corp && adj.corp.size===1 && adj.corp.has("dx")},
+      {must:true,  text:"専用線 → 仮想サーバーの順につながっている", why:"専用線の先で、社内システムの処理を受けるのが仮想サーバー。", test:(adj,p)=> hasE(adj,"dx","ec2")},
+      {must:true,  text:"仮想サーバーが「データベース」につながっている", why:"社内データに触れるのは、処理するサーバーだけ。", test:(adj,p)=> hasE(adj,"ec2","rds")},
+      {must:true,  text:"名前解決が「仮想サーバー」と「データベース」につながっている", why:"内部の部品に名前を付けて、名前で引けるようにするのがプライベートゾーンの役目。", test:(adj,p)=> hasE(adj,"dns","ec2") && hasE(adj,"dns","rds")},
+      {must:true,  text:"名前解決は「ネット」とつながらない", why:"内部専用のゾーンを外につなぐと、内部の名前や構成が外から見えてしまう。公開する情報とは、ゾーンごと分ける。", test:(adj,p)=> !hasE(adj,"dns","net")},
+      {must:true,  text:"ネットと直接つながる部品はない", why:"この構成は閉域で完結させる。外に顔を出す部品は作らない。", test:(adj,p)=> !adj.net || adj.net.size===0},
+      {must:true,  text:"インターネットの入口は置かない", why:"閉域の名前解決に、外の入口は要らない。", test:(adj,p)=> !("igw" in p)},
+      {must:false, text:"見張りが「名前解決」につながっている", why:"内部の名前がどう引かれているかを見張ると、不審な問い合わせに気づける。", test:(adj,p)=> hasE(adj,"watch","dns")},
+      {must:false, text:"証跡の記録が「名前解決」につながっている", why:"誰が・どの名前を引いたかの記録（クエリログ）は、閉域でも残す。", test:(adj,p)=> hasE(adj,"trail","dns")}
+    ]
+  },
+  {
+    id:"prac15", title:"実践編 シナリオ15 ― 社内とクラウドの相互名前解決",
+    brief:"社内とクラウドの両方にシステムがあり、お互いの名前をお互いから引けるようにしたい。要件： <b>①社内とクラウドの間は専用線だけ ②クラウド側の問い合わせは再帰DNSに集め、社内の名前は専用線越しに社内へ聞きに行く ③クラウド内部の名前は、名前解決（プライベートゾーン）が持ち、再帰DNSから引けるようにする ④外（インターネット）へは出さない</b>。",
+    fixtures:[{id:"corp", label:"社内", x:34, y:150}], slots:SLOT8,
+    hand:["rsv","dns","dx","ec2","rds","watch","trail","igw"], budget:15, stars3:1,
+    rules:[
+      {must:true,  text:"社内と直接つながるのは「専用線」だけ", why:"社内とクラウドの間の道は、専用線の1本だけ。名前解決の往復も、この道を通る。", test:(adj,p)=> ("dx" in p) && !!adj.corp && adj.corp.size===1 && adj.corp.has("dx")},
+      {must:true,  text:"専用線 → 再帰DNSの順につながっている", why:"社内の名前への問い合わせは、再帰DNSが専用線越しに社内へ聞きに行く。逆向き（社内からクラウドの名前）も、同じ道の往復でまかなう。", test:(adj,p)=> hasE(adj,"dx","rsv")},
+      {must:true,  text:"再帰DNSが「名前解決」につながっている", why:"クラウド内部の名前は、プライベートゾーンが持つ。再帰DNSは、まずそこを引く。", test:(adj,p)=> hasE(adj,"rsv","dns")},
+      {must:true,  text:"仮想サーバーが「再帰DNS」につながっている", why:"クラウド側の部品の問い合わせも、再帰DNSに集約する。各自が勝手に引きに行く形にしない。", test:(adj,p)=> hasE(adj,"ec2","rsv")},
+      {must:true,  text:"仮想サーバーが「データベース」につながっている", why:"業務データに触れるのは、処理するサーバーだけ。名前解決の整備で、ここは変えない。", test:(adj,p)=> hasE(adj,"ec2","rds")},
+      {must:true,  text:"インターネットの入口は置かない", why:"相互の名前解決は閉域の中で完結させる。外へ問い合わせを逃がさない。", test:(adj,p)=> !("igw" in p)},
+      {must:false, text:"証跡の記録が「再帰DNS」につながっている", why:"どちらの向きに・何を引いたかの記録は、相互解決の運用の土台。", test:(adj,p)=> hasE(adj,"trail","rsv")},
+      {must:false, text:"見張りが「再帰DNS」につながっている", why:"名前解決の要になる再帰DNSは、止まると全体に響く。見張りの優先度が高い部品。", test:(adj,p)=> hasE(adj,"watch","rsv")}
     ]
   }
 ];
