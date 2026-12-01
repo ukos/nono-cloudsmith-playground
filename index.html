@@ -143,10 +143,10 @@
   .card.k-sqs{border-top-color:#facc15;} .card.k-pay{border-top-color:#4ade80;}
   .card.k-agg{border-top-color:#fb923c;} .card.k-pub{border-top-color:#2dd4bf;} .card.k-dash{border-top-color:#e879f9;}
   .card.k-backup{border-top-color:#94a3b8;} .card.k-api{border-top-color:#38bdf8;} .card.k-dwh{border-top-color:#f472b6;}
-  #gresult, #hresult{display:none; margin-top:16px; background:rgba(14,42,85,.92); border:2px solid var(--amber); border-radius:10px; padding:14px;}
-  #gresult.show, #hresult.show{display:block;}
-  #gresult h3, #hresult h3{margin:0 0 6px; font-size:18px;}
-  #gresult .rstars, #hresult .rstars{color:var(--amber); font-size:20px; letter-spacing:.15em;}
+  #gresult{display:none; margin-top:16px; background:rgba(14,42,85,.92); border:2px solid var(--amber); border-radius:10px; padding:14px;}
+  #gresult.show{display:block;}
+  #gresult h3{margin:0 0 6px; font-size:18px;}
+  #gresult .rstars{color:var(--amber); font-size:20px; letter-spacing:.15em;}
   .rowbtns{display:flex; gap:8px;}
   .rowbtns .btn{flex:1; text-align:center;}
   .rowbtns .btn.on{border-color:var(--amber); color:#ffd9a0;}
@@ -159,11 +159,6 @@
   .gslot{cursor:pointer;}
   .gslot circle{fill:rgba(255,255,255,.04); stroke:rgba(157,185,221,.5); stroke-width:1.5; stroke-dasharray:4 3;}
   .gedge{stroke:#39d5e8; stroke-width:2.5; opacity:.85;}
-  .hexcell{cursor:pointer;}
-  .hexcell polygon{fill:rgba(255,255,255,.04); stroke:rgba(157,185,221,.55); stroke-width:1.5;}
-  .hexcell.full polygon{fill:#12315f; stroke:#2b5ea7; stroke-width:2;}
-  .hexcell.netn polygon{fill:#06203f; stroke:#39d5e8; stroke-dasharray:4 3;}
-  .hexcell text{fill:#eaf4ff; font-size:10.5px; font-weight:700; text-anchor:middle; pointer-events:none;}
   /* lab (incident response) */
   .gnode.weak circle{stroke:#e5534b; stroke-width:3;}
   .gnode.static{cursor:default;}
@@ -187,7 +182,7 @@
     <img src="assets/logo.jpg" alt="CLOUDSMITH — Forge Your Secure Environment">
     <div style="height:18px"></div>
     <button class="btn primary" id="btn-start">▶︎はじめる</button>
-    <p class="ver">CLOUDSMITH prototype v0.23 — 入門ミッション1の表記をクラウド中立に修正</p>
+    <p class="ver">CLOUDSMITH prototype v0.24 — 実践編のヘックス盤面（比較試作）を撤去</p>
     <p class="ver" style="margin-top:6px">非公式の学習用ゲームです。登場するサービス名は各社の商標であり、各社との提携関係はありません。</p>
   </section>
 
@@ -263,9 +258,8 @@
   <section id="scr-prac" class="screen">
     <h2>実践編 ― グラフ盤面シナリオ</h2>
     <p class="sub" id="prac-cloud" style="margin-top:0"></p>
-    <p class="sub">盤面は<b>グラフ盤面を本採用</b>としました（置いて、線でつなぐ方式。つながりが一番わかりやすいため）。ヘックス盤面（隣り合えばつながっている方式）は、比較試作として残してあります。シナリオは15件あります。</p>
+    <p class="sub">盤面は<b>グラフ盤面</b>です（置いて、線でつなぐ方式。つながりが一番わかりやすいため）。シナリオは15件あります。</p>
     <div id="prac-list"></div>
-    <button class="btn" id="btn-prac-hex">ヘックス盤面で試す（シナリオ1の比較用）</button>
     <button class="btn" id="btn-prac-back">編の選択へもどる</button>
   </section>
 
@@ -287,21 +281,6 @@
     <button class="btn" id="btn-greset">やり直す</button>
     <button class="btn" id="btn-gback">盤面の選択へもどる</button>
     <div id="gresult"></div>
-  </section>
-
-  <!-- HEX PLAY -->
-  <section id="scr-hplay" class="screen">
-    <h2 id="hplay-title"></h2>
-    <div class="brief" id="hplay-brief"></div>
-    <p class="budget" id="hplay-budget"></p>
-    <p class="sub" style="margin-top:8px">カードを選んでヘックス（六角形のマス）に置くと、隣り合ったもの同士が自動でつながります。置いたカードのタップで戻します。</p>
-    <div id="hboard"></div>
-    <p class="hand-label">てもちのカード</p>
-    <div class="hand" id="hhand"></div>
-    <button class="btn primary" id="btn-hjudge">判定する</button>
-    <button class="btn" id="btn-hreset">やり直す</button>
-    <button class="btn" id="btn-hback">盤面の選択へもどる</button>
-    <div id="hresult"></div>
   </section>
 
   <!-- LAB SELECT -->
@@ -1166,8 +1145,6 @@ function renderPrac(){
     b.addEventListener("click", ()=> startGraph(i));
     list.appendChild(b);
   });
-  const hx = progress["prac-h"] || 0;
-  $("#btn-prac-hex").innerHTML = `ヘックス盤面で試す（シナリオ1の比較用）<span class="stars">${"★".repeat(hx)}${"☆".repeat(3-hx)}</span>`;
 }
 function pracHandHTML(handEl, scen, place, sel, onPick){
   handEl.innerHTML = "";
@@ -1274,93 +1251,14 @@ function renderGraph(){
   pracHandHTML($("#ghand"), gscen, gplace, gsel, id=>{ gsel = (gsel===id? null: id); renderGraph(); });
 }
 
-/* ---------- HEX BOARD ---------- */
-const HSZ = 30;
-const HCELLS = [];
-for(let r=0; r<3; r++) for(let c=0; c<5; c++)
-  HCELLS.push({x: 38 + c*46, y: 40 + r*50 + (c%2? 25:0)});
-const HNET_CELL = 5; /* row1, col0 */
-function hexPoints(cx, cy){
-  const pts = [];
-  for(let i=0; i<6; i++){
-    const a = Math.PI/180 * (60*i);
-    pts.push(`${(cx + HSZ*Math.cos(a)).toFixed(1)},${(cy + HSZ*Math.sin(a)).toFixed(1)}`);
-  }
-  return pts.join(" ");
-}
-function hexAdjCells(i){
-  const out = [];
-  HCELLS.forEach((c,j)=>{
-    if(i===j) return;
-    const dx = HCELLS[i].x - c.x, dy = HCELLS[i].y - c.y;
-    if(Math.sqrt(dx*dx + dy*dy) < 62) out.push(j);
-  });
-  return out;
-}
-const HNEI = HCELLS.map((_,i)=> hexAdjCells(i));
-let hplace = {}, hsel = null;
-function hAdj(){
-  const cellOf = {net: HNET_CELL};
-  Object.keys(hplace).forEach(id=> cellOf[id] = hplace[id]);
-  const adj = {};
-  const nodes = Object.keys(cellOf);
-  nodes.forEach(a=> nodes.forEach(b=>{
-    if(a!==b && HNEI[cellOf[a]].includes(cellOf[b])){
-      (adj[a] = adj[a] || new Set()).add(b);
-    }
-  }));
-  return adj;
-}
-function startHex(){
-  hplace = {}; hsel = null;
-  $("#hplay-title").textContent = PRACS[0].title + "（ヘックス盤面）";
-  $("#hplay-brief").innerHTML = PRACS[0].brief;
-  $("#hresult").className = ""; $("#hresult").innerHTML = "";
-  renderHex();
-  show("scr-hplay");
-}
-function renderHex(){
-  const cost = pracCost(hplace), over = cost > PRACS[0].budget;
-  const bud = $("#hplay-budget");
-  bud.innerHTML = `合計コスト <b>${cost}</b> ／ 予算 <b>${PRACS[0].budget}</b>${over? " ― 予算オーバー！":""}`;
-  bud.className = "budget" + (over? " over":"");
-  const cellCard = {};
-  Object.keys(hplace).forEach(id=> cellCard[hplace[id]] = id);
-  let s = `<svg class="board" viewBox="0 0 300 215">`;
-  HCELLS.forEach((c,i)=>{
-    if(i===HNET_CELL){
-      s += `<g class="hexcell netn"><polygon points="${hexPoints(c.x,c.y)}"/><text x="${c.x}" y="${c.y+4}">ネット</text></g>`;
-    }else if(cellCard[i]){
-      s += `<g class="hexcell full" data-cell="${i}"><polygon points="${hexPoints(c.x,c.y)}"/><text x="${c.x}" y="${c.y+4}">${SHORT[cellCard[i]]}</text></g>`;
-    }else{
-      s += `<g class="hexcell" data-cell="${i}"><polygon points="${hexPoints(c.x,c.y)}"/></g>`;
-    }
-  });
-  s += `</svg>`;
-  const bd = $("#hboard");
-  bd.innerHTML = s;
-  bd.querySelectorAll(".hexcell[data-cell]").forEach(el=>{
-    el.addEventListener("click", ()=>{
-      const cell = +el.dataset.cell;
-      if(cellCard[cell]){ delete hplace[cellCard[cell]]; hsel = null; renderHex(); }
-      else if(hsel && !(hsel in hplace)){ hplace[hsel] = cell; hsel = null; renderHex(); }
-    });
-  });
-  pracHandHTML($("#hhand"), PRACS[0], hplace, hsel, id=>{ hsel = (hsel===id? null: id); renderHex(); });
-}
-
 /* ---------- wiring ---------- */
 $("#btn-mode-prac").addEventListener("click", ()=> openEdition("prac"));
 $("#btn-prac-back").addEventListener("click", ()=> openEdition("prac"));
-$("#btn-prac-hex").addEventListener("click", startHex);
 $("#btn-gmode-place").addEventListener("click", ()=> setGMode("place"));
 $("#btn-gmode-link").addEventListener("click", ()=> setGMode("link"));
 $("#btn-gjudge").addEventListener("click", ()=> pracJudge(gAdj(), gplace, gscen, gscen.id, $("#gresult")));
-$("#btn-hjudge").addEventListener("click", ()=> pracJudge(hAdj(), hplace, PRACS[0], "prac-h", $("#hresult")));
 $("#btn-greset").addEventListener("click", ()=> startGraph(gscenIdx));
-$("#btn-hreset").addEventListener("click", startHex);
 $("#btn-gback").addEventListener("click", ()=>{ renderPrac(); show("scr-prac"); });
-$("#btn-hback").addEventListener("click", ()=>{ renderPrac(); show("scr-prac"); });
 </script>
 <script>
 "use strict";
